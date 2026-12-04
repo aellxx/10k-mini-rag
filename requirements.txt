@@ -1,0 +1,8 @@
+streamlit>=1.36
+openai>=1.40
+faiss-cpu>=1.8
+numpy
+requests
+beautifulsoup4
+lxml
+python-dotenv
