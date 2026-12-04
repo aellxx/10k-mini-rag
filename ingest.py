@@ -9,7 +9,6 @@ Usage:
     python ingest.py --local data/raw/AAPL.html --tickers AAPL   # use a file you downloaded
 """
 
-
 import argparse
 import json
 import os
@@ -22,10 +21,6 @@ import faiss
 import numpy as np
 import requests
 from bs4 import BeautifulSoup
-from openai import OpenAI
-from dotenv import load_dotenv
-
-load_dotenv()  # OPENAI_API_KEY, EMBED_MODEL from .env
 
 ROOT = Path(__file__).parent
 RAW_DIR = ROOT / "data" / "raw"
@@ -189,14 +184,15 @@ def section_chunks(text: str, max_chars: int = MAX_CHARS) -> list[str]:
 
 def chunk_filing(text: str, filing: dict) -> dict[str, list[dict]]:
     sections = split_items(text)
-    base = {"ticker": filing["ticker"], "company": filing["name"],
+    source = filing.get("source") or f"{filing['name']} ({filing['ticker']}) 10-K FY{filing['fiscal_year']}"
+    base = {"ticker": filing["ticker"], "company": filing["name"], "source": source,
             "fiscal_year": filing["fiscal_year"], "url": filing["url"]}
 
     # Section-aware: chunk inside each Item and prefix a header with the metadata.
     section = []
     for s in sections:
         label = f"Item {s['item']}. {s['title']}" if s["item"] else s["title"]
-        header = f"[{filing['name']} ({filing['ticker']}) 10-K FY{filing['fiscal_year']}: {label}]"
+        header = f"[{source}: {label}]"
         for body in section_chunks(text[s["start"]:s["end"]]):
             section.append({**base, "item": s["item"], "section": label,
                             "text": body, "embed_text": f"{header}\n{body}"})
@@ -215,6 +211,7 @@ def chunk_filing(text: str, filing: dict) -> dict[str, list[dict]]:
 # ---------------------------------------------------------------- embedding
 
 def embed(texts: list[str], batch: int = 100) -> np.ndarray:
+    from openai import OpenAI
     client = OpenAI()
     vecs = []
     for i in range(0, len(texts), batch):
